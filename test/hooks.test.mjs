@@ -8,13 +8,17 @@ const payload = new URL('../hooks/user-prompt-submit.json', import.meta.url);
 const readPayload = () => JSON.parse(readFileSync(payload, 'utf8'));
 const launcher = fileURLToPath(new URL('../hooks/user-prompt-submit.cjs', import.meta.url));
 
-function submit(input, fallback = '') {
-  const result = spawnSync(process.execPath, [launcher], {
+function runHook(input, fallback = '', args = []) {
+  const result = spawnSync(process.execPath, [launcher, ...args], {
     input, encoding: 'utf8', env: { ...process.env, EXPERT_FRAMING_MODEL: fallback },
   });
   assert.equal(result.status, 0, result.stderr);
   assert.equal(result.stderr, '');
-  return JSON.parse(result.stdout).hookSpecificOutput.additionalContext;
+  return result.stdout;
+}
+
+function submit(input, fallback = '', args = []) {
+  return JSON.parse(runHook(input, fallback, args)).hookSpecificOutput.additionalContext;
 }
 
 test('Claude Code et Codex reçoivent uniquement la consigne de cadrage', () => {
@@ -43,6 +47,24 @@ test('repli explicite si le modèle manque, mode neutre si le modèle transmis e
   assert.equal(submit('JSON invalide'), base);
   assert.equal(submit(''), base);
   assert.match(submit(JSON.stringify({ model: '  ' }), 'qwen3'), /Profil Qwen/);
+});
+
+test('Claude Code adapte le cadrage au démarrage et après un changement confirmé', () => {
+  const lifecycle = (event, fallback) => runHook(JSON.stringify(event), fallback, ['--claude-code']);
+  for (const [model, profile] of [
+    ['claude-opus-5-6', 'Opus 5.6'], ['global.anthropic.claude-sonnet-5-6', 'Sonnet 5.6'],
+    ['claude-haiku-5-5', 'Haiku 5.5'], ['claude-haiku-4-5-20251001', 'Haiku'],
+    ['claude-fable-5-2', 'Fable 5.2'], ['claude-mythos-5-1', 'Mythos 5.1'],
+    ['claude-sonnet-4-6[1m]', 'Sonnet'], ['best', 'Opus'], ['opusplan', 'générique'],
+  ]) {
+    assert.ok(lifecycle({ hook_event_name: 'SessionStart', model }).includes(`Claude ${profile}`), model);
+  }
+  const changed = lifecycle({ hook_event_name: 'PostModelSwitch', to_model: 'sonnet', requested_model: 'opus', from_model: 'haiku' }, 'fable');
+  assert.match(changed, /Claude Sonnet/);
+  assert.doesNotMatch(changed, /Opus|Haiku|Fable/);
+  assert.match(lifecycle({ hook_event_name: 'PostModelSwitch', to_model: 'alias-inconnu' }, 'opus'), /cadrage neutre/);
+  assert.match(lifecycle({ hook_event_name: 'SessionStart' }, 'opus'), /Claude Opus/);
+  assert.doesNotMatch(submit('{}', 'opus', ['--claude-code']), /Profil Claude/);
 });
 
 test('OMP conserve le contexte existant et injecte le cadrage sur chaque soumission', async () => {

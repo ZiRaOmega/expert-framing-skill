@@ -1,0 +1,13 @@
+{
+  "hooks": {
+    "SessionStart": [
+      { "hooks": [{ "type": "command", "command": "node '/chemin/absolu/expert-framing-skill/hooks/user-prompt-submit.cjs' --claude-code", "timeout": 5 }] }
+    ],
+    "PostModelSwitch": [
+      { "hooks": [{ "type": "command", "command": "node '/chemin/absolu/expert-framing-skill/hooks/user-prompt-submit.cjs' --claude-code", "timeout": 5 }] }
+    ],
+    "UserPromptSubmit": [
+      { "hooks": [{ "type": "command", "command": "node '/chemin/absolu/expert-framing-skill/hooks/user-prompt-submit.cjs' --claude-code", "timeout": 5 }] }
+    ]
+  }
+}

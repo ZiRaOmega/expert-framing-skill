@@ -1,4 +1,5 @@
 const { additionalContext: base } = require('./user-prompt-submit.json').hookSpecificOutput;
+const claudeProfile = require('./claude-profiles.cjs');
 
 // Order matters: Codex aliases must match before the broader GPT pattern.
 const profiles = [
@@ -17,10 +18,10 @@ function modelId(model) {
   return typeof id === 'string' ? id.trim() : '';
 }
 
-module.exports = function framing(model, alternative) {
-  const id = modelId(model) || modelId(alternative) || modelId(process.env.EXPERT_FRAMING_MODEL);
+module.exports = function framing(model, alternative, fallback = process.env.EXPERT_FRAMING_MODEL) {
+  const id = modelId(model) || modelId(alternative) || modelId(fallback);
   if (!id) return base;
   const slug = id.slice(id.lastIndexOf('/') + 1).toLowerCase();
-  const profile = profiles.find(([pattern]) => pattern.test(slug))?.[1];
+  const profile = claudeProfile(id) || profiles.find(([pattern]) => pattern.test(slug))?.[1];
   return profile ? `${base}\n\nAdapte seulement la formulation selon le profil ci-dessous, sans annoncer ce profil ni supposer de capacités supplémentaires.\n${profile}` : base;
 };

@@ -108,10 +108,30 @@ Le hook injecte la [consigne Expert Framing](hooks/user-prompt-submit.json) apr�
 
 Les [profils de formulation](hooks/framing.cjs) reprennent ceux d’OMP : Codex, GPT, Raisonnement (`o1`, `o3`, `o4`), Claude, Gemini, GLM, DeepSeek et Qwen. Ils changent la formulation des six étapes, pas les permissions ni le niveau de détail. OMP lit le modèle actif à chaque soumission ; Codex utilise le champ `model` de l’événement. Si le harness n’envoie pas d’identifiant, notamment sur certaines versions de Claude Code, vous pouvez définir `EXPERT_FRAMING_MODEL` avant de lancer le client (`EXPERT_FRAMING_MODEL=claude-sonnet-4-6 claude`, par exemple). Ce repli reste fixe pour la session. Sans métadonnée ni repli configuré, ou si l’identifiant transmis n’est pas reconnu, le cadrage est neutre.
 
-### Claude Code et Codex CLI (shell POSIX)
+### Claude Code : profils par modèle (shell POSIX)
+
+La [configuration Claude Code prête à adapter](hooks/claude-code.settings.example.json) utilise trois événements : [`SessionStart`](https://code.claude.com/docs/en/hooks.md#sessionstart) choisit le profil au démarrage ou à la reprise, [`PostModelSwitch`](https://code.claude.com/docs/en/hooks.md#postmodelswitch) le remplace après un changement confirmé, et `UserPromptSubmit` injecte le cadrage. Le hook ne choisit pas le modèle, ne change pas l’effort et ne stocke pas l’identifiant sur disque. Un remplacement limité à un seul tour que Claude Code ne signale pas au hook n’est pas détectable.
+
+Les profils suivent le [catalogue](https://code.claude.com/docs/en/model-config.md#available-models) et le [guide Anthropic par modèle](https://platform.claude.com/docs/en/build-with-claude/prompt-engineering/claude-prompting-best-practices#model-specific-guidance). Version client recommandée : **2.1.354 ou ultérieure** pour Opus et Sonnet 5.6. `PostModelSwitch` existe depuis 2.1.251.
+
+| Famille | Méthode de cadrage |
+| --- | --- |
+| Opus 5.6, 5.5, 5, 4.8 et variantes 4.x | Spécification complète, contrôles proportionnés, limites du livrable ; 5.6 borne en plus la recherche et les jalons. |
+| Sonnet 5.6, 5.5, 5 et variantes 4.x | Étapes explicites, périmètre strict, format attendu ; 5.5 cible notamment les vérifications de code. |
+| Haiku 5.5 et 4.5 | Consignes courtes, exemple utile et contrôle de fin ; 5.5 précise aussi quand vérifier les faits récents. |
+| Fable et Mythos 5.2, 5.1 et 5 | Résultat de bout en bout, jalons, preuve de fin et seuil d’arrêt. Mythos reste soumis à la disponibilité du compte. |
+
+Les alias `opus`, `best`, `sonnet`, `haiku`, `fable`, `opus[1m]` et `sonnet[1m]` sélectionnent une famille, pas une version supposée. `opusplan` seul reçoit un cadrage Claude générique jusqu’à ce que le client signale le modèle réellement utilisé. `default` ne désigne pas un modèle précis : le hook ne devine pas.
+
+1. Gardez le dépôt dans un emplacement stable et vérifiez `node --version` (Node.js 22 ou supérieur recommandé).
+2. Fusionnez les trois groupes de l’exemple dans `.claude/settings.local.json` (projet) ou `~/.claude/settings.json` (utilisateur). Remplacez les chemins d’exemple et gardez les hooks existants. Si un groupe Expert Framing `UserPromptSubmit` est déjà présent, remplacez **celui-là**, sans en ajouter un deuxième.
+3. Ouvrez une nouvelle session. Faites le [contrôle](#3-vérifier-et-utiliser), puis changez de famille via `/model` et répétez. Si le client omet le modèle dans `SessionStart` (observé en mode `-p` avec v2.1.339), démarrez avec le même ID pour le client et le repli, par exemple `EXPERT_FRAMING_MODEL=claude-sonnet-4-6 claude --model claude-sonnet-4-6`. Un changement confirmé prend ensuite le dessus. Sans identifiant ni repli, la session commence avec un cadrage neutre.
+4. **Désactiver :** retirez uniquement les trois groupes ou handlers Expert Framing, puis ouvrez une **nouvelle conversation** pour ne pas hériter d’un profil déjà injecté. Le skill reste disponible sur demande.
+
+### Codex CLI (shell POSIX)
 
 1. Gardez le dépôt dans un emplacement stable. Vérifiez que `node --version` fonctionne (Node.js 22 ou supérieur recommandé), puis repérez le chemin absolu de `hooks/user-prompt-submit.cjs`. Si vous aviez installé l’ancienne commande `cat .../user-prompt-submit.json`, remplacez-la par celle ci-dessous : ne gardez pas les deux.
-2. Dans [Claude Code](https://code.claude.com/docs/en/hooks.md#userpromptsubmit), utilisez `.claude/settings.local.json` (projet) ou `~/.claude/settings.json` (utilisateur). Dans [Codex](https://learn.chatgpt.com/docs/hooks.md#where-codex-looks-for-hooks), utilisez `.codex/hooks.json` dans un projet de confiance ou `$CODEX_HOME/hooks.json` (par défaut `~/.codex/hooks.json`). Choisissez un seul périmètre et conservez les réglages existants.
+2. Dans [Codex](https://learn.chatgpt.com/docs/hooks.md#where-codex-looks-for-hooks), utilisez `.codex/hooks.json` dans un projet de confiance ou `$CODEX_HOME/hooks.json` (par défaut `~/.codex/hooks.json`). Choisissez un seul périmètre et conservez les réglages existants.
 3. Ajoutez le groupe sous `hooks.UserPromptSubmit` en adaptant le chemin. Si cette liste existe déjà, ajoutez-y le groupe sans remplacer les autres. Cet exemple est pour un shell POSIX ; Windows natif n’est pas couvert par cette recette.
 
 ```json
