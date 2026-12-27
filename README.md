@@ -104,13 +104,15 @@ Ouvrez une nouvelle session et refaites le contrôle **sans mentionner le skill*
 
 Opt-in : installer d’abord le skill, puis activer **une seule** intégration ci-dessous. Si vous transmettez l’URL à un agent, demandez explicitement « Installe Expert Framing et active son hook à chaque prompt ». Ne cumulez pas le hook avec le mode permanent ci-dessus ou une autre installation qui injecte déjà Expert Framing.
 
-Le hook injecte une [consigne fixe](hooks/user-prompt-submit.json) après soumission, pas pendant la frappe. Il ne lit, ne remplace ni ne journalise votre prompt et n’appelle aucun service externe. Le harness transmet la consigne au modèle comme du contexte ; le format de la réponse reste du ressort du modèle.
+Le hook injecte la [consigne Expert Framing](hooks/user-prompt-submit.json) après soumission, pas pendant la frappe. Il ne déclenche aucun autre skill. Il ne modifie ni ne journalise votre prompt et n’appelle aucun service externe. Un nom de modèle cité dans le prompt n’a aucun effet.
+
+Les [profils de formulation](hooks/framing.cjs) reprennent ceux d’OMP : Codex, GPT, Raisonnement (`o1`, `o3`, `o4`), Claude, Gemini, GLM, DeepSeek et Qwen. Ils changent la formulation des six étapes, pas les permissions ni le niveau de détail. OMP lit le modèle actif à chaque soumission ; Codex utilise le champ `model` de l’événement. Si le harness n’envoie pas d’identifiant, notamment sur certaines versions de Claude Code, vous pouvez définir `EXPERT_FRAMING_MODEL` avant de lancer le client (`EXPERT_FRAMING_MODEL=claude-sonnet-4-6 claude`, par exemple). Ce repli reste fixe pour la session. Sans métadonnée ni repli configuré, ou si l’identifiant transmis n’est pas reconnu, le cadrage est neutre.
 
 ### Claude Code et Codex CLI (shell POSIX)
 
-1. Gardez le dépôt dans un emplacement stable. Repérez le chemin absolu de `hooks/user-prompt-submit.json`.
+1. Gardez le dépôt dans un emplacement stable. Vérifiez que `node --version` fonctionne (Node.js 22 ou supérieur recommandé), puis repérez le chemin absolu de `hooks/user-prompt-submit.cjs`. Si vous aviez installé l’ancienne commande `cat .../user-prompt-submit.json`, remplacez-la par celle ci-dessous : ne gardez pas les deux.
 2. Dans [Claude Code](https://code.claude.com/docs/en/hooks.md#userpromptsubmit), utilisez `.claude/settings.local.json` (projet) ou `~/.claude/settings.json` (utilisateur). Dans [Codex](https://learn.chatgpt.com/docs/hooks.md#where-codex-looks-for-hooks), utilisez `.codex/hooks.json` dans un projet de confiance ou `$CODEX_HOME/hooks.json` (par défaut `~/.codex/hooks.json`). Choisissez un seul périmètre et conservez les réglages existants.
-3. Ajoutez le groupe sous `hooks.UserPromptSubmit` en adaptant le chemin. Si cette liste existe déjà, ajoutez-y le groupe sans remplacer les autres. Cet exemple est pour un shell POSIX disposant de `cat` ; Windows natif n’est pas couvert par cette recette.
+3. Ajoutez le groupe sous `hooks.UserPromptSubmit` en adaptant le chemin. Si cette liste existe déjà, ajoutez-y le groupe sans remplacer les autres. Cet exemple est pour un shell POSIX ; Windows natif n’est pas couvert par cette recette.
 
 ```json
 {
@@ -120,7 +122,7 @@ Le hook injecte une [consigne fixe](hooks/user-prompt-submit.json) après soumis
         "hooks": [
           {
             "type": "command",
-            "command": "cat '/chemin/absolu/expert-framing-skill/hooks/user-prompt-submit.json'",
+            "command": "node '/chemin/absolu/expert-framing-skill/hooks/user-prompt-submit.cjs'",
             "timeout": 5
           }
         ]
@@ -136,7 +138,7 @@ Le hook injecte une [consigne fixe](hooks/user-prompt-submit.json) après soumis
 ### OMP
 
 1. Depuis le clone, lancez `omp --extension ./hooks/omp.js`. L’extension [utilise `before_agent_start`](https://omp.sh/docs/extension-authoring#react-to-events) et conserve les instructions déjà chargées.
-2. Pour l’activer dans toutes les sessions d’un périmètre, ajoutez le chemin absolu de `hooks/omp.js` à la liste `extensions` de la configuration OMP de ce périmètre, sans écraser ses autres entrées. Laissez `user-prompt-submit.json` à côté du module. Redémarrez OMP et lancez le contrôle sans sélectionner le skill.
+2. Pour l’activer dans toutes les sessions d’un périmètre, ajoutez le chemin absolu de `hooks/omp.js` à la liste `extensions` de la configuration OMP de ce périmètre, sans écraser ses autres entrées. Gardez le dossier `hooks/` complet. Redémarrez OMP et lancez le contrôle sans sélectionner le skill.
 3. **Désactiver à la demande :** relancez OMP sans `--extension` ou retirez de la configuration uniquement le chemin ajouté. Redémarrez et vérifiez que le cadrage systématique a cessé. Le skill reste installé et `/skill:expert-framing` reste utilisable.
 
 Pour un autre harness, utilisez le [mode permanent sans hook](#5-activer-le-cadrage-permanent). Si l’utilisateur demande la désactivation, retirez alors uniquement le bloc ajouté dans ses instructions. Dire « désactive » dans le chat ne change pas la configuration à lui seul : l’agent doit effectuer le retrait s’il a l’accès requis, sinon indiquer quel fichier ou réglage modifier.
