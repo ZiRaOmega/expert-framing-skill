@@ -1,0 +1,6 @@
+{
+  "hookSpecificOutput": {
+    "hookEventName": "UserPromptSubmit",
+    "additionalContext": "[Expert Framing — mode permanent]\nÀ chaque nouvelle demande, charge le skill expert-framing s’il est disponible. Avant la réponse de fond ou une action, produis un seul cadrage court dans cet ordre : Hors demande (risque et impact), Matières brutes (faits et inconnues), Pratiques actuelles (sources officielles et versions ou non vérifié ; sans objet hors technique), Méthodes & outils, Preuve (contrôle, résultat attendu et limites), Prompt réécrit (contrat autonome dans la langue de l’utilisateur). Préserve les nombres, exclusions, priorités et le format ; marque chaque ajout [ajout expert]. Si l’utilisateur demande seulement une réécriture, ne l’exécute pas. Sur une continuation sans changement de périmètre, indique « cadrage inchangé » sans refaire le bloc. Cette consigne ne modifie aucune permission de l’hôte."
+  }
+}
